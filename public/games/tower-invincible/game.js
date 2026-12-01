@@ -14,13 +14,13 @@ const types=[
 {name:'Gun',cost:100,range:125,damage:18,rate:.65,color:'#d6e0e8',icon:'✚',note:'Reliable single target'},
 {name:'Grenade',cost:175,range:105,damage:38,rate:1.8,color:'#f2b77a',icon:'✹',note:'Splash damage'},
 {name:'Mud',cost:150,range:115,damage:6,rate:.9,color:'#c59a62',icon:'◉',note:'Slows ground and air enemies',air:true},
-{name:'Laser',cost:225,range:245,damage:115,rate:2.8,color:'#d5a1ff',icon:'ϟ',note:'Long-range, slow armour-piercing shot'},
+{name:'Laser',cost:225,range:245,damage:115,rate:1.8,color:'#d5a1ff',icon:'ϟ',note:'Long-range, slow armour-piercing shot'},
 {name:'Flak',cost:150,range:185,damage:35,rate:.75,color:'#ffe28d',icon:'⌖',note:'Air targets only'},
 {name:'Flame',cost:200,range:85,damage:14,rate:.35,color:'#ff8b78',icon:'♨',note:'Ground area damage'},
 {name:'Arrow Brigade',short:'Arrows',cost:125,range:165,damage:14,rate:.45,color:'#edcc80',icon:'➶',note:'Fast, long-range arrows'},
 {name:'Electricity Zapper',short:'Zapper',cost:250,range:135,damage:28,rate:1.2,color:'#8cdfff',icon:'ϟ',note:'Chains to three ground or air targets',air:true},
 {name:'Poison',cost:175,range:150,damage:5,rate:1.3,color:'#94f16b',icon:'☣',note:'Poison damage over time'},
-{name:'Rocket Launcher',short:'Rocket',cost:275,range:225,damage:85,rate:3.2,color:'#ff9a91',icon:'◆',note:'Explosive ground or air missiles',air:true}];
+{name:'Rocket Launcher',short:'Rocket',cost:275,range:225,damage:85,rate:2.1,color:'#ff9a91',icon:'◆',note:'Explosive ground or air missiles',air:true}];
 
 // Campaign counters are earned by reaching their planet and wave, never by cash.
 const towerMilestones=[
@@ -295,7 +295,7 @@ function towerBar(c,t){const w=36,x=t.x-w/2,y=t.y+15;c.save();c.fillStyle='#0917
 const ammunitionSpec=[
  {speed:850,arc:0,impact:.2},{speed:280,arc:55,impact:.75},{speed:350,arc:22,impact:.95},
  {beam:true,duration:.16,impact:.25},{speed:650,arc:0,impact:1.15},{beam:true,duration:.25,impact:.25},
- {speed:540,arc:7,impact:.25},{beam:true,duration:.24,impact:.32},{speed:320,arc:18,impact:1.05},{speed:380,arc:0,impact:.85}
+ {speed:540,arc:7,impact:.25},{beam:true,duration:.24,impact:.32},{speed:320,arc:18,impact:1.05},{speed:580,arc:0,impact:.85}
 ];
 function targetPoint(e){return{x:e.x,y:e.y-(e.flying?(e.size||42)*.5+12:(e.size||40)*.5)};}
 function towerPivot(t){const m=window.Art?.turretMetrics?.(t);return{x:t.x,y:t.y+(m?.pivotY??-22-(t.level-1)*3)};}
