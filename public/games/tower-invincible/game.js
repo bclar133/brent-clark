@@ -87,11 +87,13 @@ try{const saved=JSON.parse(localStorage.getItem('planetCampaign.v1'));if(Array.i
 const stars=n=>'★'.repeat(n)+'☆'.repeat(3-n),unlocked=i=>i===0||progress[i-1]>0;
 function save(){try{localStorage.setItem('planetCampaign.v1',JSON.stringify(progress));}catch{toast('Progress could not be saved in this browser.');}}
 function toast(s){$('#toast')?.remove();const el=document.createElement('div');el.id='toast';el.textContent=s;document.body.append(el);setTimeout(()=>el.remove(),2600);}
-function menu(){g=null;cancelAnimationFrame(frame);app.innerHTML=`<div class="menu"><header><div><small>SECTOR 01 / CAMPAIGN</small><h1>TOWER INVINCIBLE</h1></div><div class="menu-actions"><button id="open-almanac">Enemy almanac</button><span class="progress">${progress.reduce((a,b)=>a+b,0)} / 30 ★</span></div></header><div class="intro"><div><div class="eyebrow">Choose your next destination</div><h2>Select a planet</h2></div><div class="legend"><span><b>●</b> Unlocked</span><span>◌ Uncharted</span></div></div><div class="chart"><svg viewBox="0 0 1000 600" preserveAspectRatio="none"><path d="M150 110 H810 C980 110 980 300 810 300 H150 C-15 300 -15 490 150 490 H850" fill="none" stroke="#254355" stroke-width="3" stroke-dasharray="5 7"/></svg></div><div class="brief"></div></div>`;
+function menu(){g=null;cancelAnimationFrame(frame);app.innerHTML=`<div class="menu"><header><div><small>SECTOR 01 / CAMPAIGN</small><h1>TOWER INVINCIBLE</h1></div><div class="menu-actions"><button id="open-almanac">Enemy almanac</button><button id="open-tower-almanac">Tower almanac</button><button id="open-artifact" class="artifact-menu-button">Artifact · ${artifactPieces().length} / 30 ★</button></div></header><div class="intro"><div><div class="eyebrow">Choose your next destination</div><h2>Select a planet</h2></div><div class="legend"><span><b>●</b> Unlocked</span><span>◌ Uncharted</span></div></div><div class="chart"><svg viewBox="0 0 1000 600" preserveAspectRatio="none"><path d="M150 110 H810 C980 110 980 300 810 300 H150 C-15 300 -15 490 150 490 H850" fill="none" stroke="#254355" stroke-width="3" stroke-dasharray="5 7"/></svg></div><div class="brief"></div></div>`;
 $('#open-almanac').onclick=()=>showAlmanac();
+$('#open-tower-almanac').onclick=showTowerAlmanac;$('#open-artifact').onclick=()=>showArtifact();
 const positions=[[15,18],[48,18],[81,18],[81,50],[48,50],[15,50],[15,82],[38,82],[61,82],[85,82]];
 levels.forEach((l,i)=>{const b=document.createElement('button');b.className='planet-card'+(!unlocked(i)?' locked':'')+(i===selectedLevel?' selected':'');b.style.cssText=`left:${positions[i][0]}%;top:${positions[i][1]}%;--color:${l[2]};--light:${l[3]};--glow:${l[3]}24`;b.innerHTML=`<span class="orb" style="${window.Art?.ready?'background-image:url('+window.Art.planetImages[i]+');background-size:cover':''}"></span><span class="number">${i+1}</span><span class="planet-name">${unlocked(i)?'':'🔒 '}${l[0]}</span><span class="stars">${stars(progress[i])}</span>`;b.setAttribute('aria-label',`Level ${i+1}: ${l[0]}, ${unlocked(i)?progress[i]+' stars':'locked'}`);b.onclick=()=>{selectedLevel=i;menu();};$('.chart').append(b);});
 const l=levels[selectedLevel];$('.brief').innerHTML=`<div><span class="eyebrow">PLANET ${String(selectedLevel+1).padStart(2,'0')}</span><h3>${l[0]}</h3><p>${l[5]}</p></div><button class="primary" ${unlocked(selectedLevel)?'':'disabled'} id="play">${unlocked(selectedLevel)?'Deploy':'Locked'}</button>`;$('#play').onclick=()=>start(selectedLevel);
+if(campaignComplete()&&!artifactEndingSeen)showArtifact({ending:true});
 }
 const almanacRoster=()=>[...Object.entries(enemyCatalog),['spiderling',spiderlingSpec]];
 function drawEnemyPortrait(cv,kind){if(!window.Art?.ready)return;const f=window.Art.frameFor(kind);if(!f)return;const ctx=cv.getContext('2d'),scale=Math.min((cv.width-20)/f.w,(cv.height-12)/f.h),w=f.w*scale,h=f.h*scale;ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(f.image,f.x,f.y,f.w,f.h,(cv.width-w)/2,(cv.height-h)/2,w,h);}
@@ -99,7 +101,100 @@ function showAlmanac(){g=null;cancelAnimationFrame(frame);let selected='grunt',c
 const select=kind=>{selected=kind;cancelAnimationFrame(frame);const spec=enemyCatalog[kind]||spiderlingSpec,e={...spec,kind,max:spec.hp,flying:spec.group==='air',baseDamage:spec.hits||1},detail=$('.almanac-detail');detail.innerHTML=`<span class="eyebrow">${kind==='spiderling'?'SUMMONED BY BROODMOTHER':spec.group.toUpperCase()}</span><h2>${spec.name}</h2><canvas width="360" height="210" class="almanac-portrait" role="img" aria-label="${spec.name} artwork"></canvas><p class="almanac-arrival">${kind==='spiderling'?'Born during battle':`First appears: Planet ${spec.planet}, wave ${spec.wave}`}</p>${enemyIntel(e,true)}<p class="almanac-note">Health increases with the planet and wave. These are base stats.</p>`;drawEnemyPortrait(detail.querySelector('canvas'),kind);document.querySelectorAll('[data-enemy]').forEach(b=>{b.classList.toggle('selected',b.dataset.enemy===kind);b.setAttribute('aria-pressed',String(b.dataset.enemy===kind));});if(kind==='boss'&&window.Art?.ready){const started=performance.now(),cv=detail.querySelector('canvas'),ctx=cv.getContext('2d');const animate=now=>{if(!$('.almanac')||selected!=='boss')return;ctx.clearRect(0,0,cv.width,cv.height);window.Art.enemy(ctx,{...e,x:180,y:200,size:190,d:(now-started)*.024,angle:0},0);frame=requestAnimationFrame(animate);};frame=requestAnimationFrame(animate);}};
 const render=()=>{const search=$('#enemy-search').value.trim().toLowerCase(),entries=almanacRoster().filter(([id,e])=>(category==='all'||category===e.group)&&e.name.toLowerCase().includes(search)),list=$('.almanac-list');list.innerHTML=entries.length?entries.map(([id,e])=>`<button class="almanac-card${id===selected?' selected':''}" data-enemy="${id}" aria-pressed="${id===selected}"><canvas width="150" height="110" aria-hidden="true"></canvas><strong>${e.name}</strong><small>${id==='spiderling'?'Summoned':`Planet ${e.planet}`}</small></button>`).join(''):'<p class="almanac-empty">No enemies match this search.</p>';for(const b of list.querySelectorAll('[data-enemy]')){drawEnemyPortrait(b.querySelector('canvas'),b.dataset.enemy);b.onclick=()=>select(b.dataset.enemy);}if(entries.length&&!entries.some(([id])=>id===selected))select(entries[0][0]);};
 $('#close-almanac').onclick=menu;$('#enemy-search').oninput=render;document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{category=b.dataset.category;document.querySelectorAll('[data-category]').forEach(q=>q.setAttribute('aria-pressed',String(q===b)));render();});render();select(selected);$('#close-almanac').focus();}
-document.addEventListener('keydown',e=>{if(e.code==='Escape'&&$('.almanac')){e.preventDefault();menu();}});
+document.addEventListener('keydown',e=>{if(e.code==='Escape'&&($('.almanac')||$('.artifact-screen'))){e.preventDefault();menu();}});
+// Each planet owns three permanent fragments. Replays only restore newly earned stars.
+function artifactPieces(records=progress){
+  return records.flatMap((n,planet)=>Array.from({length:Math.max(0,Math.min(3,Math.floor(Number(n)||0)))},(_,star)=>planet*3+star));
+}
+function newlyRestoredPieces(before,after){const known=new Set(artifactPieces(before));return artifactPieces(after).filter(piece=>!known.has(piece));}
+function campaignComplete(){return artifactPieces().length===30;}
+let artifactEndingSeen=false;
+try{artifactEndingSeen=localStorage.getItem('planetCampaign.astrolabeEnding.v1')==='seen';}catch{}
+
+function artifactPiecePath(ctx,piece){
+  // Coprime ordering scatters each planet's three fragments across the whole relic.
+  const slot=piece*7%30,ring=Math.floor(slot/10),sector=slot%10;
+  const radii=[0,160,300,700],inner=radii[ring],outer=radii[ring+1];
+  const a=sector*Math.PI/5-Math.PI/2,b=(sector+1)*Math.PI/5-Math.PI/2;
+  ctx.beginPath();ctx.arc(450,450,outer,a,b);
+  if(inner){ctx.lineTo(450+inner*Math.cos(b),450+inner*Math.sin(b));ctx.arc(450,450,inner,b,a,true);}
+  else ctx.lineTo(450,450);
+  ctx.closePath();
+}
+function drawArtifact(cv,pieces,recent=[],elapsed=10,awakening=false){
+  const ctx=cv.getContext('2d'),image=window.Art?.astrolabe;
+  ctx.clearRect(0,0,900,900);if(!image)return;
+  ctx.save();ctx.filter='grayscale(1) brightness(.22)';ctx.globalAlpha=.28;ctx.drawImage(image,0,0,900,900);ctx.restore();
+  for(const piece of pieces){
+    const index=recent.indexOf(piece),alpha=index<0?1:Math.max(0,Math.min(1,(elapsed-index*.45)/.8));
+    ctx.save();artifactPiecePath(ctx,piece);ctx.clip();ctx.globalAlpha=alpha;ctx.drawImage(image,0,0,900,900);ctx.restore();
+  }
+  if(awakening&&elapsed<6){
+    const power=Math.sin(Math.min(1,elapsed/6)*Math.PI),glow=ctx.createRadialGradient(450,415,0,450,415,320);
+    glow.addColorStop(0,'rgba(179,245,255,'+power*.65+')');glow.addColorStop(.35,'rgba(80,196,255,'+power*.22+')');glow.addColorStop(1,'rgba(80,196,255,0)');
+    ctx.fillStyle=glow;ctx.fillRect(0,0,900,900);
+    ctx.save();ctx.translate(450,450);ctx.rotate((1-Math.min(1,elapsed/5))*Math.PI*2);
+    for(let i=0;i<3;i++){ctx.strokeStyle=i%2?'rgba(250,217,133,'+power*.7+')':'rgba(134,231,255,'+power*.7+')';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,345+i*28,130+i*70,i*Math.PI/3,0,Math.PI*2);ctx.stroke();}
+    ctx.restore();
+  }
+}
+function showArtifact({recent=[],ending=false}={}){
+  g=null;cancelAnimationFrame(frame);const pieces=artifactPieces(),complete=pieces.length===30;
+  ending=ending&&complete;
+  if(ending){artifactEndingSeen=true;try{localStorage.setItem('planetCampaign.astrolabeEnding.v1','seen');}catch{}}
+  app.innerHTML=`<section class="artifact-screen${complete?' restored':''}${ending?' awakening':''}" aria-label="Celestial Astrolabe"><header><div><small>ANCIENT ARTIFACT</small><h1>Celestial Astrolabe</h1></div><button id="close-artifact">Back to campaign</button></header><div class="artifact-body"><div class="artifact-stage"><div class="artifact-halo" aria-hidden="true"></div><canvas id="artifact-canvas" width="900" height="900" role="img" aria-label="Celestial Astrolabe: ${pieces.length} of 30 fragments revealed"></canvas>${complete?'<div class="artifact-completion"><span class="eyebrow">THE STARS ALIGN</span><h2>Campaign complete</h2><p>The Celestial Astrolabe is restored.</p></div>':''}</div><aside class="artifact-journal"><span class="eyebrow">${complete?'RELIC RESTORED':'RECOVER THE LOST PIECES'}</span><h2>${pieces.length} <span>/ 30 fragments</span></h2><progress max="30" value="${pieces.length}" aria-label="Artifact restoration">${pieces.length} / 30</progress><p class="artifact-description">Each new star reveals one ancient fragment. Earn three stars on every planet to awaken the Astrolabe.</p>${recent.length?`<p class="fragment-reward" role="status">${recent.length} new fragment${recent.length===1?'':'s'} recovered</p>`:''}<div class="artifact-planets" aria-label="Stars collected on each planet">${levels.map((level,i)=>`<button data-artifact-planet="${i}" aria-label="${level[0]}: ${progress[i]} of 3 stars"><span>${level[0]}</span><span class="stars">${stars(progress[i])}</span></button>`).join('')}</div>${complete?'<button class="primary" id="replay-awakening">Replay awakening</button>':'<p class="artifact-tip">Select a planet to find its missing stars.</p>'}</aside></div></section>`;
+  $('#close-artifact').onclick=menu;
+  document.querySelectorAll('[data-artifact-planet]').forEach(b=>b.onclick=()=>{selectedLevel=Number(b.dataset.artifactPlanet);menu();});
+  if(complete)$('#replay-awakening').onclick=()=>showArtifact({ending:true});
+  const cv=$('#artifact-canvas'),reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const started=performance.now(),duration=ending?6:recent.length*.45+.8;
+  const animate=now=>{const elapsed=(now-started)/1000;drawArtifact(cv,pieces,reduced?[]:recent,elapsed,ending&&!reduced);if(!reduced&&(ending||recent.length)&&elapsed<duration&&$('.artifact-screen'))frame=requestAnimationFrame(animate);};
+  animate(started);$('#close-artifact').focus();
+}
+
+const towerTactics=[
+  'Affordable, steady single-target fire. Cover bends and upgrade it for sustained damage.',
+  'Short range with a 50-unit blast radius. Place it where ground enemies bunch together.',
+  'Mud hits ground enemies and aircraft, halving their speed for 2.1 seconds. Pair it with damage towers.',
+  'Very long range and high damage, with a slow firing interval. Shots bypass armour.',
+  'Dedicated anti-air fire. Place it beside the direct flight line from an entrance to the base.',
+  'Short-range flame cone. Deals 60% extra damage to Skitters, Broodmothers and Spiderlings; vehicles resist half its damage.',
+  'Fast arrows with good reach. Useful against lightly protected ground swarms.',
+  'Chains between three ground or air enemies within 100 units of each other. Strong against clustered bikes and cruisers.',
+  'Poisons ground enemies for 3.5 seconds. Damage over time bypasses armour; repeated hits refresh the poison.',
+  'Long-range missiles with a 55-unit blast radius. Targets ground or air, damaging nearby enemies of the same flight type.'
+];
+function towerTargetGroup(i){return i===4?'air':types[i].air?'both':'ground';}
+function drawTowerPortrait(cv,type,level=1){
+  if(!window.Art?.ready)return;
+  const ctx=cv.getContext('2d'),scale=Math.min(cv.width/150,cv.height/125);
+  ctx.clearRect(0,0,cv.width,cv.height);ctx.save();ctx.translate(cv.width/2,cv.height*.83);ctx.scale(scale,scale);
+  window.Art.tower(ctx,{x:0,y:0,type,level,angle:-.25,cooldown:0});ctx.restore();
+}
+function towerAlmanacDetail(type,mk=1){
+  const spec=types[type],milestone=towerMilestones[type];
+  return `<span class="eyebrow">${towerTargetGroup(type)==='both'?'GROUND + AIR':towerTargetGroup(type)==='air'?'AIR ONLY':'GROUND ONLY'}</span><h2>${spec.name}</h2><canvas width="360" height="230" class="almanac-portrait" role="img" aria-label="${spec.name}, Mk ${mk} artwork"></canvas><div class="tower-marks" role="group" aria-label="Tower upgrade level">${[1,2,3].map(level=>`<button data-mark="${level}" aria-pressed="${level===mk}">Mk ${level}</button>`).join('')}</div>${weaponStats(type,mk)}<p class="tower-tactics">${towerTactics[type]}</p><dl class="tower-reference"><div><dt>Build</dt><dd>$${spec.cost}</dd></div><div><dt>Mk 2 upgrade · wave ${upgradeWave({level:1})}</dt><dd>$${upgradeCost({type,level:1})}</dd></div><div><dt>Mk 3 upgrade · wave ${upgradeWave({level:2})}</dt><dd>$${upgradeCost({type,level:2})}</dd></div></dl><p class="almanac-arrival">${milestone.wave===0?'Available from the start':`Unlocks: Planet ${milestone.planet}, wave ${milestone.wave}`}<br>${milestone.reason}</p>`;
+}
+function showTowerAlmanac(){
+  g=null;cancelAnimationFrame(frame);let selected=0,category='all',mk=1;
+  app.innerHTML=`<section class="almanac tower-almanac" aria-label="Tower almanac"><header><div><small>DEFENCE ARCHIVE</small><h1>Tower almanac</h1><p>All ten towers · every upgrade level</p></div><button id="close-tower-almanac">Back to campaign</button></header><div class="almanac-tools"><div class="almanac-filters" role="group" aria-label="Tower targeting">${[['all','All'],['ground','Ground only'],['air','Air only'],['both','Ground + air']].map(([id,name])=>`<button data-tower-category="${id}" aria-pressed="${id==='all'}">${name}</button>`).join('')}</div><input id="tower-search" type="search" placeholder="Search towers" aria-label="Search towers"></div><div class="almanac-body"><div class="almanac-list" aria-label="Tower list"></div><article class="almanac-detail" aria-live="polite"></article></div></section>`;
+  const select=type=>{
+    selected=type;const detail=$('.almanac-detail');detail.innerHTML=towerAlmanacDetail(type,mk);
+    drawTowerPortrait(detail.querySelector('canvas'),type,mk);
+    detail.querySelectorAll('[data-mark]').forEach(b=>b.onclick=()=>{mk=Number(b.dataset.mark);select(selected);});
+    document.querySelectorAll('[data-guide-tower]').forEach(b=>{b.classList.toggle('selected',Number(b.dataset.guideTower)===selected);b.setAttribute('aria-pressed',String(Number(b.dataset.guideTower)===selected));});
+  };
+  const render=()=>{
+    const search=$('#tower-search').value.trim().toLowerCase(),entries=types.map((spec,type)=>({spec,type})).filter(({spec,type})=>(category==='all'||towerTargetGroup(type)===category)&&spec.name.toLowerCase().includes(search)),list=$('.almanac-list');
+    list.innerHTML=entries.length?entries.map(({spec,type})=>`<button class="almanac-card" data-guide-tower="${type}" aria-pressed="${type===selected}"><canvas width="150" height="110" aria-hidden="true"></canvas><strong>${spec.name}</strong><small>Build $${spec.cost}</small></button>`).join(''):'<p class="almanac-empty">No towers match this search.</p>';
+    list.querySelectorAll('[data-guide-tower]').forEach(b=>{drawTowerPortrait(b.querySelector('canvas'),Number(b.dataset.guideTower));b.onclick=()=>select(Number(b.dataset.guideTower));});
+    if(entries.length){if(!entries.some(e=>e.type===selected))selected=entries[0].type;select(selected);}else $('.almanac-detail').innerHTML='<p class="almanac-empty">Choose another search or targeting filter.</p>';
+  };
+  $('#close-tower-almanac').onclick=menu;$('#tower-search').oninput=render;
+  document.querySelectorAll('[data-tower-category]').forEach(b=>b.onclick=()=>{category=b.dataset.towerCategory;document.querySelectorAll('[data-tower-category]').forEach(q=>q.setAttribute('aria-pressed',String(q===b)));render();});
+  render();$('#close-tower-almanac').focus();
+}
+
 const P=(...p)=>p.map(([x,y])=>({x,y}));
 function routes(i){if(window.Art)return window.Art.routes(i);switch(i){case 0:return [P([0,155],[170,155],[170,440],[410,440],[410,150],[650,150],[650,400],[1000,400])];case 1:return[P([0,100],[820,100],[820,250],[180,250],[180,420],[1000,420])];case 2:return[P([0,300],[150,300],[250,110],[710,110],[850,300],[1000,300]),P([0,300],[150,300],[250,490],[710,490],[850,300],[1000,300])];case 3:return[P([0,90],[910,90],[910,520],[100,520],[100,210],[770,210],[770,400],[270,400],[270,300],[520,300])];case 4:return[P([0,300],[160,300],[250,150],[420,150],[510,430],[690,430],[790,230],[1000,230])];case 5:return[P([0,280],[150,280],[240,140],[380,140],[500,300],[630,460],[790,460],[870,300],[790,140],[630,140],[500,300],[380,460],[240,460],[150,300],[100,210],[100,65],[950,65],[950,300],[1000,300])];case 6:return[P([0,150],[210,150],[210,440],[470,440],[470,170],[740,170],[740,400],[1000,400])];case 7:return[P([0,300],[130,300],[280,120],[700,120],[860,300],[1000,300]),P([0,300],[130,300],[280,480],[700,480],[860,300],[1000,300])];case 8:return[P([0,160],[350,160],[350,300],[500,300]),P([1000,440],[650,440],[650,300],[500,300]),P([600,0],[600,180],[500,180],[500,300]),P([400,600],[400,420],[500,420],[500,300])];default:return[P([0,100],[250,100],[350,260],[580,260],[580,450],[810,450],[810,300],[1000,300]),P([0,500],[250,500],[350,260],[580,260],[580,450],[810,450],[810,300],[1000,300]),P([500,0],[500,100],[350,260],[580,260],[580,450],[810,450],[810,300],[1000,300])];}}
 function distanceSegment(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);}
@@ -148,8 +243,16 @@ hatchSpiders(dt);deployAPCAliens(dt);g.enemies=g.enemies.filter(e=>e.hp>0);g.eff
 function hurt(e,damage,color){if(e.hp<=0||e.rewarded)return;e.hp-=damage;if(e.hp<=0){if(isHeavyEnemy(e.kind))g.heavyCooldown=g.level===7?5:3;e.rewarded=true;g.cash+=e.reward;g.kills++;g.rewards.push({x:e.x,y:e.y,amount:e.reward,life:.85});g.effects.push({x:e.x,y:e.y,color,life:.4});}}
 function remaining(e){const r=e.route;if(r.total===undefined){r.total=0;for(let i=1;i<r.length;i++)r.total+=Math.hypot(r[i].x-r[i-1].x,r[i].y-r[i-1].y);}return r.total-e.d;}
 function modal(title,text,actions,starCount=null,enemyKind=null){$('.overlay')?.remove();const wrap=document.createElement('div');wrap.className='overlay';wrap.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="${title}"><span class="tag">TOWER INVINCIBLE</span><h2>${title}</h2>${enemyKind?'<canvas class="enemy-portrait" width="560" height="320" role="img" aria-label="'+title+' artwork"></canvas>':''}${starCount!==null?'<div class="stars">'+stars(starCount)+'</div>':''}<div class="modal-copy">${text}</div><div class="actions"></div></div>`;for(const [label,fn]of actions){const b=document.createElement('button');b.textContent=label;b.className='primary';b.onclick=()=>{wrap.remove();fn();};wrap.querySelector('.actions').append(b);}document.body.append(wrap);if(enemyKind&&window.Art?.ready){const art=window.Art,f=art.frameFor(enemyKind);if(f){const cv=wrap.querySelector('.enemy-portrait'),ctx=cv.getContext('2d'),scale=Math.min(500/f.w,290/f.h),w=f.w*scale,h=f.h*scale;ctx.drawImage(f.image,f.x,f.y,f.w,f.h,(560-w)/2,(320-h)/2,w,h);}}wrap.querySelector('button').focus();}
-function finish(won){g.ended=true;const i=g.level,n=won?(g.hp===20?3:g.hp>=10?2:1):0;if(won){progress[i]=Math.max(progress[i],n);save();}modal(won?'Planet secured':'Base lost',won?`${g.hp} / 20 base health · ${g.kills} enemies defeated.${i<9?' The next planet is unlocked.':' You have completed the campaign!'}`:'Reposition your towers and try again. Upgrades help against armoured enemies.',[['Campaign',menu],['Retry',()=>start(i)],...(won&&i<9?[['Next planet',()=>start(i+1)]]:[])],won?n:null);}
-function loop(now){if(!g)return;const dt=Math.max(0,Math.min((now-previous)/1000,.05));previous=now;tick(dt*g.speed);draw();frame=requestAnimationFrame(loop);}
+function finish(won){
+  g.ended=true;const i=g.level,n=won?(g.hp===20?3:g.hp>=10?2:1):0,before=[...progress];
+  if(won){progress[i]=Math.max(progress[i],n);save();}
+  const recent=newlyRestoredPieces(before,progress);
+  if(won&&recent.length&&campaignComplete()){showArtifact({recent,ending:true});return;}
+  const reward=recent.length?` ${recent.length} new Astrolabe fragment${recent.length===1?'':'s'} recovered.`:'';
+  const ending=campaignComplete()?' The Celestial Astrolabe is restored.':i===9?' Collect every missing star to restore the Celestial Astrolabe.':' The next planet is unlocked.';
+  modal(won?'Planet secured':'Base lost',won?`${g.hp} / 20 base health · ${g.kills} enemies defeated.${reward}${ending}`:'Reposition your towers and try again. Upgrades help against armoured enemies.',[['Campaign',menu],...(won&&recent.length?[['Reveal artifact',()=>showArtifact({recent})]]:[]),['Retry',()=>start(i)],...(won&&i<9?[['Next planet',()=>start(i+1)]]:[])],won?n:null);
+}
+function loop(now){if(!g)return;const dt=Math.max(0,Math.min((now-previous)/1000,.05));previous=now;tick(dt*g.speed);if(!g)return;draw();frame=requestAnimationFrame(loop);}
 function circle(c,x,y,r,fill,stroke){c.beginPath();c.arc(x,y,r,0,Math.PI*2);if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.stroke();}}
 function draw(){if(!g)return;const c=$('canvas').getContext('2d'),l=levels[g.level];c.clearRect(0,0,1000,600);if(window.Art?.ready){drawIllustrated(c);return;}c.fillStyle=l[2];c.fillRect(0,0,1000,600);let bg=c.createRadialGradient(420,250,20,500,300,650);bg.addColorStop(0,l[3]+'18');bg.addColorStop(1,'#00000055');c.fillStyle=bg;c.fillRect(0,0,1000,600);
 c.strokeStyle='#ffffff06';c.lineWidth=1;for(let x=0;x<1000;x+=40){c.beginPath();c.moveTo(x,0);c.lineTo(x,600);c.stroke();}for(let y=0;y<600;y+=40){c.beginPath();c.moveTo(0,y);c.lineTo(1000,y);c.stroke();}
@@ -171,7 +274,7 @@ function handleKey(e){if(!g||g.ended||$('.overlay')||e.repeat||e.ctrlKey||e.meta
 window.addEventListener('keydown',handleKey);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&g&&!g.ended){g.paused=true;$('#pause').textContent='Resume';}});
 // Small read-only surface for development verification.
-window.campaign={levels,types,routes,start,menu,get state(){return g;},get progress(){return [...progress];}};
+window.campaign={levels,types,routes,start,menu,showArtifact,showTowerAlmanac,get state(){return g;},get progress(){return [...progress];}};
 if(window.Art){app.innerHTML='<div class="loading"><h1>TOWER INVINCIBLE</h1><p>Preparing planetary maps…</p></div>';window.Art.load().then(menu).catch(err=>{app.innerHTML='<div class="loading"><h1>Artwork could not load</h1><p>Please refresh to try again.</p></div>';console.error(err);});}else menu();
 
 function drawIllustrated(c){const art=window.Art;c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';art.world(c,g.level);
